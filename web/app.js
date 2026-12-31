@@ -53,9 +53,181 @@ function drawBoard(last){
       (i>=56?'<i class="file">'+file+'</i>':'')+(p?piece(p.type,p.color):'');
   }
 }
+const tips={
+  Opening:'Develop a minor piece and check whether your king can castle safely.',
+  Middlegame:'Compare two candidate moves and the strongest reply to each.',
+  Endgame:'Look for passed pawns and ways to bring your king closer to them.',
+  Captures:'List every capture, then calculate the recapture before you move.',
+  Defense:'Identify the opponent’s immediate threat before making your own.',
+  'King safety':'Check every opposing check and count the escape squares for your king.',
+  'Finishing attacks':'Look at forcing checks first. Test each possible escape.'
+};
+let notes=[], gameId=Date.now(), chatId=0, chatBusy=false, enabled=false, recent=[];
+const storageKey='sharpy.games.v1';
+let saved=[], persistent=true;
+try{saved=JSON.parse(localStorage.getItem(storageKey)||'[]');if(!Array.isArray(saved)) saved=[];}
+catch{persistent=false;}
+function persist(){
+  try{localStorage.setItem(storageKey,JSON.stringify(saved));}
+  catch{persistent=false;}
+}
+function tab(name){
+  document.querySelectorAll('[data-tab]').forEach(el=>{
+    const active=el.dataset.tab===name;
+    el.setAttribute('aria-pressed',String(active));
+    $(el.dataset.tab).hidden=!active;
+  });
+  if(name==='coach') $('feed').scrollTop=$('feed').scrollHeight;
+  if(name==='notation') $('log').scrollTop=$('log').scrollHeight;
+}
+document.querySelectorAll('[data-tab]').forEach(el=>el.onclick=()=>tab(el.dataset.tab));
+function add(parent,tag,text,cls=''){
+  const el=document.createElement(tag);
+  el.className=cls;
+  el.textContent=text;
+  parent.appendChild(el);
+  return el;
+}
+function numbers(parent,values){
+  const row=add(parent,'div','','numbers');
+  for(const [name,value] of Object.entries(values)){
+    const cell=add(row,'div','');
+    add(cell,'b',value);
+    add(cell,'span',name);
+  }
+}
+function summarize(list){
+  const total=list.length;
+  const count=quality=>list.filter(n=>n.quality===quality).length;
+  return {accuracy:total?Math.round(100*count('Best')/total)+'%':'—',
+    acpl:total?Math.round(list.reduce((sum,n)=>sum+n.loss,0)/total):'—',
+    blunders:count('Blunder'),mistakes:count('Mistake'),inaccuracies:count('Inaccuracy')};
+}
+function practice(parent,list){
+  const errors=list.filter(n=>n.loss>30);
+  const groups={};
+  for(const n of errors) groups[n.focus]=(groups[n.focus]||0)+1;
+  const focus=Object.keys(groups).sort((a,b)=>groups[b]-groups[a])[0];
+  if(focus) add(parent,'div',focus+' · '+groups[focus]+' to review\n'+tips[focus],'advice');
+  else if(list.length) add(parent,'div','No major slips detected. '+tips[list.at(-1).phase],'advice');
+}
+function review(parent,list){
+  parent.replaceChildren();
+  if(!list.length){
+    add(parent,'p',depth?'Your move scores appear here after the first analysis.':'Choose SharpyBot as your opponent for scored game reviews.');
+    return;
+  }
+  const s=summarize(list);
+  numbers(parent,{'Accuracy':s.accuracy,'Avg. CP loss':s.acpl,'Blunders':s.blunders});
+  add(parent,'p',list.length+' scored · '+s.mistakes+' mistakes · '+s.inaccuracies+' inaccuracies');
+  practice(parent,list);
+  add(parent,'h3','Your moves');
+  for(const n of list.slice().reverse()){
+    const row=add(parent,'div','','record');
+    add(row,'span',Math.ceil(n.ply/2)+(n.ply%2?'. ':'… ')+n.played+' · '+n.quality);
+    add(row,'span',n.played===n.alternative?'Top choice':'Try '+n.alternative);
+  }
+  add(parent,'p','Accuracy is the share within 10 centipawns of the engine’s choice. Scores are shallow estimates. A forced mate is valued at 10,000 cp.');
+}
+function recordGame(){
+  if(!depth||!game.game_over()||saved.some(g=>g.id===gameId)) return;
+  const result=game.in_checkmate()?(game.turn()===human?0:1):0.5;
+  const prior=saved[0]?.rating??1200;
+  const expected=1/(1+10**((({2:900,5:1200,10:1500})[depth]-prior)/400));
+  const rating=Math.round(prior+32*(result-expected));
+  saved.unshift({id:gameId,when:Date.now(),side:human,result,rating,depth,notes:[...notes],moves:game.history()});
+  saved=saved.slice(0,50);
+  persist();
+}
+$('stats').onclick=()=>{
+  const panel=$('profile');
+  panel.replaceChildren();
+  numbers(panel,{Games:saved.length,Wins:saved.filter(g=>g.result===1).length,'Practice rating':saved[0]?.rating??1200});
+  add(panel,'p',persistent?'Last 50 completed bot games on this browser.':'Storage unavailable. Results last only for this page session.');
+  add(panel,'p','Practice ratings start at 1200 and use assumed bot strengths. They are not official Elo.');
+  if(saved.length){
+    const ratings=saved.slice(0,12).reverse().map(g=>g.rating);
+    const low=Math.min(...ratings)-10, high=Math.max(...ratings);
+    add(panel,'h3','Rating · '+ratings[0]+' → '+ratings.at(-1));
+    const chart=add(panel,'div','','trend');
+    for(const value of ratings){
+      const bar=add(chart,'i','');
+      bar.style.height=100*(value-low)/(high-low)+'%';
+      bar.title=String(value);
+    }
+    add(panel,'h3','Practice focus · last 5 games');
+    practice(panel,saved.slice(0,5).flatMap(g=>g.notes));
+    add(panel,'h3','Game history');
+    for(const g of saved){
+      const entry=add(panel,'button','','record');
+      add(entry,'span',new Date(g.when).toLocaleDateString()+' · '+levels[g.depth]+' · '+colorName(g.side));
+      add(entry,'span',({0:'Loss',1:'Win',0.5:'Draw'})[g.result]+' · '+g.rating+' ›');
+      entry.onclick=()=>{
+        review(panel,g.notes);
+        add(panel,'p',g.moves.map((m,i)=>(i%2?'':(1+i/2)+'. ')+m).join(' '));
+        add(panel,'button','Back to profile','primary').onclick=()=>$('stats').click();
+        $('dashboard').scrollTop=0;
+      };
+    }
+  }
+  if(!$('dashboard').open) $('dashboard').showModal();
+};
+function resetChat(){
+  chatId++;chatBusy=false;recent=[];
+  $('messages').replaceChildren();
+  $('question').value='';
+}
+function controls(){
+  $('question').disabled=$('submit').disabled=chatBusy||waiting;
+  $('privacy').textContent=chatBusy?'Thinking…':enabled?'Send your question, board and recent chat to Gemini.':'Engine tips only · Gemini isn’t connected.';
+}
+function feedback(){
+  const box=$('feedback'), n=notes.at(-1);
+  box.replaceChildren();
+  add(box,'b',n?n.played+' · '+n.quality:'SharpyBot coach');
+  add(box,'span',n?(n.played===n.alternative?'You found the engine’s first choice.':'Compare '+n.alternative+' · '+n.loss+' cp lost.')+
+    (n.loss>30?' '+tips[n.focus]:''):depth?'Play a move to see how it compares with the engine’s choice.':'Local game · Ask about the current position.');
+  controls();
+  review($('review'),notes);
+}
+$('ask').onsubmit=async e=>{
+  e.preventDefault();
+  const question=$('question').value.trim();
+  if(!question||waiting||chatBusy) return;
+  const id=++chatId;
+  const latest=notes.at(-1);
+  const local=game.in_check()&&!game.game_over()?'You’re in check. Legal replies include '+game.moves().slice(0,3).join(', ')+'.':
+    latest?'For '+latest.played+', the engine preferred '+latest.alternative+'. '+tips[latest.focus]:tips.Opening;
+  $('question').value='';
+  add($('messages'),'div',question,'mine');
+  chatBusy=true;controls();
+  $('feed').scrollTop=$('feed').scrollHeight;
+  let data={source:'unavailable'};
+  try{
+    const response=await fetch('/chat',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({message:question,moves:history().map(uci),side:depth?human:null,analysis:latest,recent}),
+      signal:AbortSignal.timeout(19000)});
+    if(response.ok) data=await response.json();
+  }catch{}
+  if(id!==chatId) return;
+  if(data.reply){
+    recent.push({question,answer:data.reply.slice(0,320)});
+    recent=recent.slice(-2);
+    add($('messages'),'div',data.reply);
+  }else{
+    const reason={disabled:'Gemini isn’t connected.',limit:'Coach request limit reached. Try again later.'};
+    add($('messages'),'div',(reason[data.source]||'Gemini is unavailable.')+'\nEngine tip · '+local);
+  }
+  chatBusy=false;controls();
+  $('feed').scrollTop=$('feed').scrollHeight;
+};
+fetch('/coach-status').then(r=>r.json()).then(data=>{enabled=data.enabled;controls();}).catch(()=>{});
+tab('coach');
+
 function render(){
   const moves=history(), over=game.game_over(), turn=game.turn();
   drawBoard(moves.at(-1));
+  feedback();
   document.querySelectorAll('.player').forEach((el,i)=>{
     const c=(flipped?!i:i)?'w':'b', bot=depth&&c!==human;
     el.innerHTML=`<span class="avatar ${bot?'bot':''}">${bot?'<svg viewBox="0 0 140 130"><use href="#robot"/></svg>':icon('person')}</span>
@@ -78,27 +250,35 @@ function render(){
 async function advance(){
   selected=null;
   failed=false;
-  waiting=!!botTurn();
+  if(chatBusy) resetChat();
+  const finalMove=depth&&game.game_over()&&game.turn()!==human&&notes.at(-1)?.ply!==history().length;
+  waiting=!!(botTurn()||finalMove);
   render();
   if(!waiting) return;
   const id=++generation;
   try{
     for(let attempt=0;attempt<4;attempt++){
       if(id!==generation) return;
-      const response=await fetch('/move',{method:'POST',headers:{'Content-Type':'application/json'},
+      const response=await fetch('/analyze',{method:'POST',headers:{'Content-Type':'application/json'},
         body:JSON.stringify({depth,moves:history().map(uci)}),signal:AbortSignal.timeout(15000)});
       if(response.status===503 && attempt<3){
         await new Promise(resolve=>setTimeout(resolve,700));
         continue;
       }
       if(!response.ok) throw Error();
-      const {move}=await response.json();
+      const {move,analysis}=await response.json();
       if(id!==generation) return;
-      if(!game.move({from:move.slice(0,2),to:move.slice(2,4),promotion:move[4]})) throw Error();
+      if(analysis) notes.push(analysis);
+      if(!finalMove&&!game.move({from:move.slice(0,2),to:move.slice(2,4),promotion:move[4]})) throw Error();
       break;
     }
   }catch{if(id===generation) failed=true;}
-  if(id===generation){waiting=false;render();}
+  if(id===generation){
+    waiting=false;
+    if(game.game_over()&&!failed){recordGame();tab('review');}
+    render();
+    if(!$('coach').hidden) $('feed').scrollTop=0;
+  }
 }
 function choose(square){
   if(waiting||failed||game.game_over()) return;
@@ -153,8 +333,12 @@ board.onclick=e=>{if(e.detail===0&&e.target.dataset.square) choose(e.target.data
 $('flip').onclick=()=>{flipped=!flipped;render();};
 $('undo').onclick=()=>{
   generation++;
+  if(saved[0]?.id===gameId){saved.shift();persist();}
+  resetChat();
   game.undo();
   if(depth&&game.turn()!==human) game.undo();
+  notes=notes.filter(n=>n.ply<=history().length);
+  tab("coach");
   advance();
 };
 $('retry').onclick=advance;
@@ -169,8 +353,10 @@ $('setup').onclose=()=>{
   if($('setup').returnValue!=='start') return;
   generation++;
   game=new Chess();
+  notes=[];gameId=Date.now();resetChat();tab("coach");
   depth=Number($('level').value);
   human=!depth?'w':$('side').value==='r'?(Math.random()<.5?'w':'b'):$('side').value;
+  if(!depth) tab('notation');
   flipped=human==='b';
   advance();
 };

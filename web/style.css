@@ -79,3 +79,44 @@ aside{height:auto;gap:10px}.hero{padding:12px 18px}.mascot{width:87px;right:12px
 .history{flex:none;height:222px}.primary{padding:12px}#new{order:-1}
 }
 @media(max-height:710px) and (min-width:846px){nav{height:54px}.player{height:50px}:root{--size:min(56vw,calc(100dvh - 190px))}.hero{padding:14px}.empty svg{display:none}}
+
+.tabs,.title,#ask,.numbers,.record{display:flex;align-items:center;gap:8px}
+.tabs{padding:0 12px;border-bottom:1px solid var(--line)}
+.tabs button{flex:1;border-radius:0;border-bottom:2px solid transparent;padding:13px 0}
+.tabs button[aria-pressed=true]{color:var(--accent);border-color:var(--accent)}
+.pane{display:flex;flex:1;min-height:0;flex-direction:column}
+#feed,#review,#profile{overflow:auto;scrollbar-width:thin;overflow-wrap:anywhere}
+#feed,#review{padding:14px 16px;flex:1}
+#feedback,#messages>div,.advice{background:#252c36;padding:12px 14px;border-radius:12px;font-size:14px;line-height:1.5;white-space:pre-wrap}
+#feedback{border-left:3px solid var(--accent)}
+#feedback b{color:#ffb586;margin-bottom:4px;font-size:15px}
+#messages>div{margin-top:10px;margin-right:15px}
+#messages .mine{background:#364656;margin:10px 0 0 20px}
+#ask{background:#11161d;margin:6px 13px;border:1px solid #3a4351;border-radius:12px;padding:5px}
+#ask:focus-within{border-color:var(--accent)}
+#question{min-width:0;flex:1;background:none;border:0;font:14px system-ui;padding:4px 6px;outline:none}
+#submit{background:var(--accent);color:#18191b;width:32px;height:32px;font-size:21px}
+#privacy{font-size:11px;margin:0 15px 9px;color:#b3bcca}
+#review p,#profile p{font-size:13px;margin:10px 0}
+.numbers{margin:10px 0;align-items:stretch}
+.numbers div{background:#252c36;border-radius:10px;padding:9px 3px;flex:1;text-align:center;color:#bdc8d4;font-size:12px}
+.numbers b{display:block;color:white;font-size:21px}
+.advice{color:#ffcfad;margin:9px 0}
+.record{width:100%;justify-content:space-between;border-bottom:1px solid var(--line);font:13px system-ui;padding:10px 0;text-align:left;white-space:pre-wrap}
+.record span:last-child{color:#ffc197}
+.title{justify-content:space-between}
+.title button{width:34px;margin:0;font-size:24px;padding:0}
+#dashboard{width:min(94%,490px);max-height:85dvh}
+#profile button{margin:0}
+#profile .primary{margin-top:14px}
+#profile h3,#review h3{margin:16px 0 5px;font-size:15px}
+#profile .trend{display:flex;gap:4px;align-items:end;height:60px;margin:14px 0}
+.trend i{flex:1;background:var(--accent);border-radius:4px}
+@media(max-width:845px){
+.history{height:390px}#question{font-size:16px}
+nav{gap:12px}nav a{display:none}
+#new{order:1}.hero{padding-block:9px}
+}
+@media(min-width:846px) and (max-height:765px){
+aside{height:max(510px,var(--size))}.hero{padding-block:10px}.hero h1{font-size:21px;margin-top:2px}aside{gap:10px}
+}

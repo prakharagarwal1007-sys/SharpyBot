@@ -1,0 +1,8 @@
+*
+!engine/
+engine/*
+!engine/src/
+!engine/tests/
+!engine/model.bin
+!web/
+web/preview.html

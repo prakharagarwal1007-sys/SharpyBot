@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SharpyBot · Play chess</title>
+<link rel="stylesheet" href="/style.css">
+<script defer src="/chess.js"></script>
+<script defer src="/app.js"></script>
+</head>
+<body>
+<svg class="defs" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+<symbol id="robot" viewBox="0 0 140 130">
+ <g stroke="#251f24" stroke-width="4" stroke-linejoin="round">
+ <path d="M70 33V13" stroke="#ffc890"/><circle cx="70" cy="11" r="7" fill="#ff884e"/>
+ <rect x="9" y="51" width="122" height="35" rx="11" fill="#e16d39"/>
+ <path d="M27 130Q31 100 70 100T113 130" fill="#ff9559"/>
+ <rect x="18" y="26" width="104" height="81" rx="29" fill="#ff9559"/>
+ <path d="M28 51Q31 34 51 34H91" stroke="#ffc998" stroke-linecap="round" fill="none"/>
+ <rect x="31" y="47" width="78" height="45" rx="18" fill="#19212d"/>
+ <path d="M49 64v9m42-9v9" stroke="#fff1c9" stroke-width="8" stroke-linecap="round"/>
+ <path d="M63 75q7 8 14 0" stroke="#fff1c9" stroke-linecap="round" fill="none"/>
+ </g>
+</symbol>
+</svg>
+<header><nav>
+<strong><svg viewBox="0 0 40 40"><path fill="#ff985c" d="M3 35q2-10 14-14l4-7-10 7-7-4L17 4l6 4 6-6c10 10 4 22 8 33Z"/><circle cx="18" cy="11" r="2" fill="#15171c"/><path d="M11 30h17" stroke="#15171c" stroke-width="3"/></svg>Sharpy<span>Bot</span></strong>
+<button id="help" data-icon="help">How to play</button>
+<a href="https://github.com/prakharagarwal1007-sys/SharpyBot" target="_blank" rel="noopener" data-icon="code">GitHub</a>
+</nav></header>
+<main>
+<section class="table" aria-label="Chess game">
+<div class="player"></div>
+<div id="board" aria-label="Chessboard"></div>
+<div class="player"></div>
+</section>
+<aside>
+<section class="hero">
+<small id="mode">VS ENGINE</small>
+<h1 id="status" aria-live="polite"></h1>
+<p id="detail"></p><button id="retry" hidden>Retry</button>
+<svg class="mascot" viewBox="0 0 140 130"><use href="#robot"/></svg>
+</section>
+<section class="history">
+<div class="head"><b data-icon="list">Move history</b><button id="save" title="Download PGN" aria-label="Download PGN" data-icon="save"></button></div>
+<div id="log"></div>
+<div class="tools"><button id="undo" data-icon="undo">Undo</button><button id="flip" data-icon="flip">Flip board</button></div>
+</section>
+<button id="new" class="primary" data-icon="plus">New game</button>
+</aside>
+</main>
+<dialog id="setup"><form method="dialog">
+<h2>New game</h2>
+<label>Opponent<select id="level"><option value="2">SharpyBot · Easy</option><option value="5" selected>SharpyBot · Medium</option><option value="10">SharpyBot · Hard</option><option value="0">Friend on this device</option></select></label>
+<label>Play as<select id="side"><option value="w">White</option><option value="b">Black</option><option value="r">Random</option></select></label>
+<p id="warning">Starting a new game replaces this one.</p>
+<button class="primary" value="start">Start game</button><button>Cancel</button>
+</form></dialog>
+<dialog id="promotion"><h2>Promote pawn</h2><div></div></dialog>
+<dialog id="guide"><form method="dialog"><h2>How to play</h2>
+<p>White moves first. Select a piece and tap a highlighted square, or drag it there. A ring marks a capture. To castle, move your king two squares.</p>
+<p>Trap the opposing king in check to win. Use New game to switch sides, adjust engine depth or play a friend on this device.</p>
+<p>Undo takes you back to your previous turn. Download the move history as a PGN file before starting over.</p>
+<button class="primary">Got it</button></form></dialog>
+</body></html>
